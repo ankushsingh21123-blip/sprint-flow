@@ -1,0 +1,42 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Sprint Board</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:1000px;margin:2rem auto;padding:0 1rem;color:#222}
+h1{margin-bottom:.2rem}.sub{color:#667;margin-top:0}
+button{background:#5a4fcf;color:#fff;border:0;padding:.5rem 1rem;border-radius:6px;cursor:pointer;margin:.2rem}
+pre{background:#f5f4fb;padding:1rem;border-radius:8px;overflow:auto;font-size:.85rem}
+.col{display:inline-block;vertical-align:top;width:23%;background:#f5f4fb;border-radius:8px;padding:.5rem;margin:.2rem;min-height:60px}
+.col h3{font-size:.85rem;margin:.2rem 0}.card{background:#fff;border-radius:6px;padding:.4rem;margin:.3rem 0;font-size:.8rem;box-shadow:0 1px 2px #ccc}
+</style></head><body>
+<h1>Sprint Board</h1>
+<p class="sub">Kanban issue tracker API: boards, cards, story points, WIP limits, move history, throughput and cycle-time metrics.</p>
+<button onclick="createDemo()">Create demo board</button>
+<button onclick="showBoard()">Show board</button>
+<button onclick="moveFirst()">Move a backlog card to doing</button>
+<button onclick="showMetrics()">Metrics</button>
+<div id="cols"></div>
+<pre id="out">Results appear here.</pre>
+<script>
+let bid = null;
+const out = (o) => document.getElementById('out').textContent = typeof o === 'string' ? o : JSON.stringify(o, null, 2);
+async function api(url, opts){ const r = await fetch(url, opts); return {status: r.status, body: await r.json().catch(()=>({}))}; }
+async function createDemo(){
+  const r = await api('/api/boards', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name:'Sprint 14', sample:true})});
+  bid = r.body.id; out(r);
+}
+async function showBoard(){
+  if(!bid) return out('create the demo board first');
+  const r = await api(`/api/boards/${bid}`); out(r);
+  document.getElementById('cols').innerHTML = Object.entries(r.body.columns).map(([name, cards]) =>
+    `<div class="col"><h3>${name} (${cards.length})</h3>` + cards.map(c => `<div class="card">${c.title} · ${c.points}pt</div>`).join('') + '</div>').join('');
+}
+async function moveFirst(){
+  if(!bid) return out('create the demo board first');
+  const b = await api(`/api/boards/${bid}`);
+  const c = b.body.columns.backlog[0];
+  if(!c) return out('no backlog card to move');
+  out(await api(`/api/cards/${c.id}/move`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({to:'doing'})}));
+  showBoard();
+}
+async function showMetrics(){ if(!bid) return out('create the demo board first'); out(await api(`/api/boards/${bid}/metrics`)); }
+</script></body></html>
