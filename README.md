@@ -16,7 +16,11 @@ Built as a hands-on software-development portfolio piece: the same tracking mode
 ## Implementation
 - `board/models.py` - Board/Card with JSON move history; columns and WIP limits as code constants.
 - `board/views.py` - validation, WIP enforcement, cycle-time computation from move timestamps.
-- 13 tests: board/card CRUD, WIP limit, history recording, metrics, error paths (`python3 -m django test --settings=config.settings`).
+- 15 tests: board/card CRUD, WIP limit, history recording, metrics, error paths (`python3 -m django test --settings=config.settings`).
 
 ## Deploy
 Vercel Python runtime, empty `vercel.json`, SQLite at `DB_PATH=/tmp/db.sqlite3`, migrations run from `config/wsgi.py` on cold start.
+
+## Input and retry behaviour
+
+Story points must be whole numbers between 1 and 13. If another edit has changed the same card, refresh the board before moving it again.

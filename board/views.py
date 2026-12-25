@@ -19,8 +19,12 @@ def boards(request):
     if request.method == "POST":
         try:
             body = json.loads(request.body or "{}")
-        except json.JSONDecodeError:
+        except (ValueError, UnicodeDecodeError):
             return HttpResponseBadRequest("invalid JSON")
+        if not isinstance(body, dict):
+            return HttpResponseBadRequest("expected a JSON object")
+        if not isinstance(body.get("name", ""), str):
+            return HttpResponseBadRequest("name must be text")
         name = (body.get("name") or "").strip() or "Untitled board"
         b = Board.objects.create(name=name)
         if body.get("sample"):
@@ -43,13 +47,20 @@ def add_card(request, pk):
     b = get_object_or_404(Board, pk=pk)
     try:
         body = json.loads(request.body or "{}")
-    except json.JSONDecodeError:
+    except (ValueError, UnicodeDecodeError):
         return HttpResponseBadRequest("invalid JSON")
+    if not isinstance(body, dict):
+        return HttpResponseBadRequest("expected a JSON object")
+    if not isinstance(body.get("title"), str):
+        return HttpResponseBadRequest("title must be text")
     title = (body.get("title") or "").strip()
     if not title:
         return HttpResponseBadRequest("title required")
     try:
-        points = int(body.get("points", 1))
+        raw = body.get("points", 1)
+        if isinstance(raw, bool) or (isinstance(raw, float) and not raw.is_integer()):
+            raise ValueError
+        points = int(raw)
         if not 1 <= points <= 13:
             raise ValueError
     except (TypeError, ValueError):
@@ -64,8 +75,10 @@ def move_card(request, pk):
     c = get_object_or_404(Card, pk=pk)
     try:
         body = json.loads(request.body or "{}")
-    except json.JSONDecodeError:
+    except (ValueError, UnicodeDecodeError):
         return HttpResponseBadRequest("invalid JSON")
+    if not isinstance(body, dict):
+        return HttpResponseBadRequest("expected a JSON object")
     to = body.get("to")
     if to not in COLUMNS:
         return HttpResponseBadRequest(f"to must be one of {COLUMNS}")
@@ -76,9 +89,12 @@ def move_card(request, pk):
         return JsonResponse({"error": f"WIP limit reached for '{to}' ({limit})"}, status=409)
     hist = c.moves()
     hist.append({"from": c.column, "to": to, "at": datetime.now(timezone.utc).isoformat()})
-    c.column = to
-    c.history = json.dumps(hist)
-    c.save()
+    updated = Card.objects.filter(pk=c.pk, column=c.column, history=c.history).update(
+        column=to, history=json.dumps(hist)
+    )
+    if not updated:
+        return JsonResponse({"error": "Card changed. Refresh before moving it."}, status=409)
+    c.refresh_from_db()
     return JsonResponse(_card_json(c))
 
 def metrics_view(request, pk):

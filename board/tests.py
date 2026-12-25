@@ -2,6 +2,17 @@ import json
 from django.test import TestCase, Client
 
 class ApiTests(TestCase):
+
+    def test_card_points_are_not_truncated(self):
+        path = f"/api/boards/{self._board()}/cards"
+        for value in [True, 1.9, False]:
+            r = self.client.post(path, {"title": "Example", "points": value}, content_type="application/json")
+            self.assertEqual(r.status_code, 400)
+
+    def test_board_and_card_expect_objects(self):
+        for path in ["/api/boards", f"/api/boards/{self._board()}/cards"]:
+            self.assertEqual(self.client.post(path, [], content_type="application/json").status_code, 400)
+
     def setUp(self):
         self.c = Client()
 
